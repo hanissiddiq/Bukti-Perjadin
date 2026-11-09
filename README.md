@@ -98,6 +98,18 @@ Pegawai teladan tidak hanya dinilai dari kemampuan menyelesaikan pekerjaan priba
 
 Melalui pengembangan aplikasi ini, diharapkan tercipta lingkungan kerja yang lebih adaptif terhadap teknologi, saling membantu, dan memiliki budaya kerja yang berorientasi pada pelayanan serta perbaikan berkelanjutan.
 
+### 7. Tampilan Aplikasi
+
+<img width="1596" height="860" alt="Image" src="https://github.com/user-attachments/assets/3018f471-06ad-42c0-bac9-9069b651e4a8" />
+
+<img width="1588" height="857" alt="Image" src="https://github.com/user-attachments/assets/b72b0ee5-f4f3-42a5-802c-2120d6e2303b" />
+
+<img width="1592" height="807" alt="Image" src="https://github.com/user-attachments/assets/5c0ffc27-4c97-4156-ab9f-d40db7a28707" />
+
+<img width="734" height="255" alt="Image" src="https://github.com/user-attachments/assets/74ac13d6-e7d7-454b-b20f-87f4112edd68" />
+
+<img width="466" height="641" alt="Image" src="https://github.com/user-attachments/assets/0d8dd030-0269-46f2-9629-0fe426f5f468" />
+
 **Penutup**
 
 Aplikasi Bukti Perjalanan Dinas PPNPN merupakan bentuk inovasi sederhana yang berangkat dari permasalahan nyata di lingkungan kerja. Berawal dari kondisi ketika rekan-rekan pegawai non-ASN harus meminta bantuan untuk mengunggah foto dokumentasi perjalanan dinas, lahirlah gagasan untuk menyediakan sistem yang dapat mempermudah proses tersebut.
