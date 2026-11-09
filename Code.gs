@@ -1,0 +1,127 @@
+const CONFIG = {
+  DATA_SHEET: 'Data Dinas',
+  FOLDER_NAME: 'Dokumentasi Perjalanan Dinas',
+  DEFAULT_NAME: 'Hanis Siddiq'
+};
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('Bukti Perjalanan Dinas')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function setup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.DATA_SHEET);
+  if (!sh) sh = ss.insertSheet(CONFIG.DATA_SHEET);
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(['ID','Waktu Input','Nama','Tujuan','Nomor ST','Tanggal Mulai','Tanggal Selesai','Durasi (hari)','START File ID','IN File ID','OUT File ID','END File ID']);
+    sh.setFrozenRows(1);
+    sh.getRange(1,1,1,12).setFontWeight('bold').setBackground('#243247').setFontColor('#ffffff');
+  }
+  let folder;
+  const it = DriveApp.getFoldersByName(CONFIG.FOLDER_NAME);
+  folder = it.hasNext() ? it.next() : DriveApp.createFolder(CONFIG.FOLDER_NAME);
+  PropertiesService.getScriptProperties().setProperty('PHOTO_FOLDER_ID', folder.getId());
+  return {spreadsheet:ss.getUrl(), folder:folder.getUrl()};
+}
+
+function saveTrip(data) {
+  if (!data || !data.name || !data.destination || !data.stNumber || !data.startDate || !data.endDate) {
+    throw new Error('Lengkapi seluruh data perjalanan.');
+  }
+  const start = new Date(data.startDate + 'T00:00:00');
+  const end = new Date(data.endDate + 'T00:00:00');
+  if (isNaN(start) || isNaN(end) || end < start) throw new Error('Tanggal selesai tidak boleh lebih awal dari tanggal mulai.');
+  const photos = data.photos || {};
+  ['START','IN','OUT','END'].forEach(k => {
+    if (!photos[k] || !photos[k].base64) throw new Error('Foto ' + k + ' wajib diunggah.');
+  });
+  const folderId = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
+  if (!folderId) setup();
+  const folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID'));
+  const id = Utilities.getUuid();
+  const fileIds = {};
+  ['START','IN','OUT','END'].forEach(k => {
+    const p = photos[k];
+    const bytes = Utilities.base64Decode(p.base64);
+    const blob = Utilities.newBlob(bytes, p.mimeType || 'image/jpeg', id + '_' + k + '_' + (p.name || 'foto.jpg'));
+    const file = folder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    fileIds[k] = file.getId();
+  });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sh = ss.getSheetByName(CONFIG.DATA_SHEET);
+  if (!sh) { setup(); sh = ss.getSheetByName(CONFIG.DATA_SHEET); }
+  const days = Math.floor((end - start) / 86400000) + 1;
+  sh.appendRow([id,new Date(),data.name,data.destination,data.stNumber,start,end,days,fileIds.START,fileIds.IN,fileIds.OUT,fileIds.END]);
+  return {id:id, message:'Data perjalanan berhasil disimpan.'};
+}
+
+function listTrips() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.DATA_SHEET);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const rows = sh.getRange(2,1,sh.getLastRow()-1,12).getValues();
+  return rows.reverse().map(r => ({
+    id:r[0], name:r[2], destination:r[3], stNumber:r[4],
+    startDate:Utilities.formatDate(new Date(r[5]), Session.getScriptTimeZone(), 'dd MMM yyyy'),
+    endDate:Utilities.formatDate(new Date(r[6]), Session.getScriptTimeZone(), 'dd MMM yyyy'),
+    days:r[7]
+  }));
+}
+
+function exportTrip(id) {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.DATA_SHEET);
+  if (!sh) throw new Error('Sheet Data Dinas tidak ditemukan.');
+  const rows = sh.getDataRange().getValues();
+  const r = rows.find((x,i) => i > 0 && x[0] === id);
+  if (!r) throw new Error('Data perjalanan tidak ditemukan.');
+  const tz = Session.getScriptTimeZone();
+  const start = new Date(r[5]), end = new Date(r[6]);
+  const tmp = SpreadsheetApp.create('Bukti Dinas - ' + r[2] + ' - ' + r[4]);
+  const detail = tmp.getSheets()[0];
+  detail.setName('Bukti Perjalanan');
+  detail.setColumnWidths(1,10,82);
+  detail.setRowHeights(1,2,28);
+  detail.getRange('A1:J1').merge().setValue('BUKTI PERJALANAN DINAS').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#243247').setFontColor('#ffffff');
+  detail.getRange('A2:J2').merge().setValue('PEGAWAI PEMERINTAH NON PEGAWAI NEGERI (PPNPN)').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('A4:C7').setValues([
+    ['Nama',':',r[2]],['Tujuan',':',r[3]],['Lama Dinas',':',Utilities.formatDate(start,tz,'dd MMMM yyyy')+' s.d '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' ('+r[7]+' hari)'],['Nomor ST',':',r[4]]
+  ]);
+  detail.getRange('A4:C7').setFontSize(11);
+  detail.getRange('A9:C9').merge().setValue('START').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('H9:J9').merge().setValue('IN').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('A24:C24').merge().setValue('OUT').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('H24:J24').merge().setValue('END').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('A8:C8').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (Start)');
+  detail.getRange('H8:J8').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (In)');
+  detail.getRange('A23:C23').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (Out)');
+  detail.getRange('H23:J23').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (End)');
+  const photoCells = [{key:'START',row:10,col:1},{key:'IN',row:10,col:8},{key:'OUT',row:25,col:1},{key:'END',row:25,col:8}];
+  photoCells.forEach(p => {
+    const blob = DriveApp.getFileById(r[8+['START','IN','OUT','END'].indexOf(p.key)]).getBlob();
+    const img = detail.insertImage(blob,p.col,p.row);
+    img.setWidth(235).setHeight(300);
+  });
+  detail.setRowHeights(10,14,22);
+  detail.setRowHeights(25,14,22);
+  detail.getRange('A1:J38').setVerticalAlignment('middle');
+  detail.setFrozenRows(2);
+  const summary = tmp.insertSheet('Data');
+  summary.appendRow(['Nama','Tujuan','Nomor ST','Tanggal Mulai','Tanggal Selesai','Durasi (hari)']);
+  summary.appendRow([r[2],r[3],r[4],start,end,r[7]]);
+  summary.getRange('A1:F1').setFontWeight('bold').setBackground('#243247').setFontColor('#ffffff');
+  summary.autoResizeColumns(1,6);
+  SpreadsheetApp.flush();
+  const url = 'https://www.googleapis.com/drive/v3/files/' + tmp.getId() + '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const response = UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  if (response.getResponseCode() !== 200) {
+    DriveApp.getFileById(tmp.getId()).setTrashed(true);
+    throw new Error('Gagal membuat Excel: '+response.getContentText());
+  }
+  const outFolderId = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
+  const outFolder = DriveApp.getFolderById(outFolderId);
+  const file = outFolder.createFile(response.getBlob().setName('Bukti_Dinas_'+r[2]+'_'+r[4]+'.xlsx'));
+  DriveApp.getFileById(tmp.getId()).setTrashed(true);
+  return {url:file.getDownloadUrl(), name:file.getName()};
+}
