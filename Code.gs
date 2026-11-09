@@ -78,26 +78,80 @@ function exportTrip(id) {
   if (!r) throw new Error('Data perjalanan tidak ditemukan.');
   const tz = Session.getScriptTimeZone();
   const start = new Date(r[5]), end = new Date(r[6]);
+
   const tmp = SpreadsheetApp.create('Bukti Dinas - ' + r[2] + ' - ' + r[4]);
+
+  // Berikan akses download kepada siapa pun yang memiliki link
+  const tmpFile = DriveApp.getFileById(tmp.getId());
+
+  tmpFile.setSharing(
+    DriveApp.Access.ANYONE_WITH_LINK,
+    DriveApp.Permission.VIEW
+  );
+
   const detail = tmp.getSheets()[0];
   detail.setName('Bukti Perjalanan');
-  detail.setColumnWidths(1,10,82);
-  detail.setRowHeights(1,2,28);
-  detail.getRange('A1:J1').merge().setValue('BUKTI PERJALANAN DINAS').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#243247').setFontColor('#ffffff');
-  detail.getRange('A2:J2').merge().setValue('PEGAWAI PEMERINTAH NON PEGAWAI NEGERI (PPNPN)').setFontWeight('bold').setHorizontalAlignment('center');
-  detail.getRange('A4:C7').setValues([
-    ['Nama',':',r[2]],['Tujuan',':',r[3]],['Lama Dinas',':',Utilities.formatDate(start,tz,'dd MMMM yyyy')+' s.d '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' ('+r[7]+' hari)'],['Nomor ST',':',r[4]]
-  ]);
+  // 1. Kolom A (Kolom 1) -> Lebar 110 px
+  detail.setColumnWidth(1, 110); 
+
+  // 2. Kolom B sampai Kolom J (Kolom 2 hingga 10) -> Lebar 82 px
+  detail.setColumnWidths(2, 9, 82); 
+
+  // 3. Kolom D (Kolom 4) -> Lebar 60 px (atau sesuaikan)
+  detail.setColumnWidth(4, 60); 
+
+  // 4. Kolom E (Kolom 5) -> Dibuat lebih kecil (misal: 45 px)
+  detail.setColumnWidth(5, 45); 
+
+  // 5. Baris 1 dan 2 -> Tinggi 28 px
+  detail.setRowHeights(1, 2, 28);
+
+  detail.getRange('A1:I1').merge().setValue('BUKTI PERJALANAN DINAS').setFontSize(16).setFontWeight('bold').setHorizontalAlignment('center').setBackground('#243247').setFontColor('#ffffff');
+  detail.getRange('A2:I2').merge().setValue('PEGAWAI PEMERINTAH NON PEGAWAI NEGERI (PPNPN)').setFontWeight('bold').setHorizontalAlignment('center');
+  // detail.getRange('A4:C7').setValues([
+  //   ['Nama',':',r[2]],['Tujuan',':',r[3]],['Lama Dinas',':',Utilities.formatDate(start,tz,'dd MMMM yyyy')+' s.d '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' ('+r[7]+' hari)'],['Nomor ST',':',r[4]]
+  // ]);
+
+detail.getRange('A4:A7').setValues([
+  ['Nama'],
+  ['Tujuan'],
+  ['Lama Dinas'],
+  ['Nomor ST']
+]);
+
+// detail.getRange('B4:C7').mergeAcross();
+
+detail.getRange('B4').setValue(': ' + r[2]);
+
+detail.getRange('B5').setValue(': ' + r[3]);
+
+detail.getRange('B6').setValue(
+  ': ' +
+  Utilities.formatDate(start, tz, 'dd MMMM yyyy') +
+  ' s.d ' +
+  Utilities.formatDate(end, tz, 'dd MMMM yyyy') +
+  ' (' + r[7] + ' hari)'
+);
+
+detail.getRange('B7').setValue(': ' + r[4]);
+
+detail.getRange('A4:C7')
+  .setFontSize(11)
+  .setVerticalAlignment('middle');
+
+detail.getRange('A4:A7').setFontWeight('bold');
+
+
   detail.getRange('A4:C7').setFontSize(11);
-  detail.getRange('A9:C9').merge().setValue('START').setFontWeight('bold').setHorizontalAlignment('center');
-  detail.getRange('H9:J9').merge().setValue('IN').setFontWeight('bold').setHorizontalAlignment('center');
-  detail.getRange('A24:C24').merge().setValue('OUT').setFontWeight('bold').setHorizontalAlignment('center');
-  detail.getRange('H24:J24').merge().setValue('END').setFontWeight('bold').setHorizontalAlignment('center');
-  detail.getRange('A8:C8').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (Start)');
-  detail.getRange('H8:J8').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (In)');
-  detail.getRange('A23:C23').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (Out)');
-  detail.getRange('H23:J23').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (End)');
-  const photoCells = [{key:'START',row:10,col:1},{key:'IN',row:10,col:8},{key:'OUT',row:25,col:1},{key:'END',row:25,col:8}];
+  detail.getRange('A10:C10').merge().setValue('START').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('F10:H10').merge().setValue('IN').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('A27:C27').merge().setValue('OUT').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('F27:H27').merge().setValue('END').setFontWeight('bold').setHorizontalAlignment('center');
+  detail.getRange('A9:C9').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (Start)');
+  detail.getRange('F9:H9').merge().setValue('Tanggal: '+Utilities.formatDate(start,tz,'dd MMMM yyyy')+' (In)');
+  detail.getRange('A26:C26').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (Out)');
+  detail.getRange('F26:H26').merge().setValue('Tanggal: '+Utilities.formatDate(end,tz,'dd MMMM yyyy')+' (End)');
+  const photoCells = [{key:'START',row:11,col:1},{key:'IN',row:11,col:6},{key:'OUT',row:28,col:1},{key:'END',row:28,col:6}];
   photoCells.forEach(p => {
     const blob = DriveApp.getFileById(r[8+['START','IN','OUT','END'].indexOf(p.key)]).getBlob();
     const img = detail.insertImage(blob,p.col,p.row);
@@ -105,7 +159,7 @@ function exportTrip(id) {
   });
   detail.setRowHeights(10,14,22);
   detail.setRowHeights(25,14,22);
-  detail.getRange('A1:J38').setVerticalAlignment('middle');
+  detail.getRange('A1:H38').setVerticalAlignment('middle');
   detail.setFrozenRows(2);
   const summary = tmp.insertSheet('Data');
   summary.appendRow(['Nama','Tujuan','Nomor ST','Tanggal Mulai','Tanggal Selesai','Durasi (hari)']);
@@ -113,6 +167,7 @@ function exportTrip(id) {
   summary.getRange('A1:F1').setFontWeight('bold').setBackground('#243247').setFontColor('#ffffff');
   summary.autoResizeColumns(1,6);
   SpreadsheetApp.flush();
+
   const url = 'https://www.googleapis.com/drive/v3/files/' + tmp.getId() + '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const response = UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
   if (response.getResponseCode() !== 200) {
@@ -121,7 +176,39 @@ function exportTrip(id) {
   }
   const outFolderId = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
   const outFolder = DriveApp.getFolderById(outFolderId);
-  const file = outFolder.createFile(response.getBlob().setName('Bukti_Dinas_'+r[2]+'_'+r[4]+'.xlsx'));
-  DriveApp.getFileById(tmp.getId()).setTrashed(true);
-  return {url:file.getDownloadUrl(), name:file.getName()};
+
+  // const file = outFolder.createFile(response.getBlob().setName('Bukti_Dinas_'+r[2]+'_'+r[4]+'.xlsx'));
+  // DriveApp.getFileById(tmp.getId()).setTrashed(true);
+  // return {url:file.getDownloadUrl(), name:file.getName()};
+
+  // Buat file Excel di folder dokumentasi
+const excelName = 'Bukti_Dinas_' + r[2] + '_' + r[4] + '.xlsx';
+
+const file = outFolder.createFile(
+  response.getBlob().setName(excelName)
+);
+
+// PENTING: Berikan izin akses kepada FILE EXCEL hasil ekspor
+file.setSharing(
+  DriveApp.Access.ANYONE_WITH_LINK,
+  DriveApp.Permission.VIEW
+);
+
+Logger.log('Excel ID: ' + file.getId());
+Logger.log('Excel URL: ' + file.getUrl());
+Logger.log('Excel Access: ' + file.getSharingAccess());
+Logger.log('Excel Permission: ' + file.getSharingPermission());
+
+// Pastikan perubahan izin diterapkan
+DriveApp.getFileById(file.getId()).getSharingAccess();
+
+// Hapus spreadsheet sementara setelah file Excel berhasil dibuat
+DriveApp.getFileById(tmp.getId()).setTrashed(true);
+
+// Kembalikan URL file Excel
+return {
+  id: file.getId(),
+  url: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+  name: file.getName()
+};
 }
