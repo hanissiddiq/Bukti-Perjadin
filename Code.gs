@@ -70,7 +70,7 @@ function listTrips() {
   }));
 }
 
-function exportTrip(id) {
+function createTripExportSpreadsheet_(id) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(CONFIG.DATA_SHEET);
   if (!sh) throw new Error('Sheet Data Dinas tidak ditemukan.');
   const rows = sh.getDataRange().getValues();
@@ -168,47 +168,92 @@ detail.getRange('A4:A7').setFontWeight('bold');
   summary.autoResizeColumns(1,6);
   SpreadsheetApp.flush();
 
-  const url = 'https://www.googleapis.com/drive/v3/files/' + tmp.getId() + '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-  const response = UrlFetchApp.fetch(url,{headers:{Authorization:'Bearer '+ScriptApp.getOAuthToken()},muteHttpExceptions:true});
+  return {
+    spreadsheet: tmp,
+    row: r,
+    folder: DriveApp.getFolderById(
+      PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID')
+    )
+  };
+}
+
+function exportTrip(id) {
+  const exportData = createTripExportSpreadsheet_(id);
+  const tmp = exportData.spreadsheet;
+  const r = exportData.row;
+  const outFolder = exportData.folder;
+
+  const url = 'https://www.googleapis.com/drive/v3/files/' + tmp.getId() +
+    '/export?mimeType=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  const response = UrlFetchApp.fetch(url, {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+
   if (response.getResponseCode() !== 200) {
     DriveApp.getFileById(tmp.getId()).setTrashed(true);
-    throw new Error('Gagal membuat Excel: '+response.getContentText());
+    throw new Error('Gagal membuat Excel: ' + response.getContentText());
   }
-  const outFolderId = PropertiesService.getScriptProperties().getProperty('PHOTO_FOLDER_ID');
-  const outFolder = DriveApp.getFolderById(outFolderId);
 
-  // const file = outFolder.createFile(response.getBlob().setName('Bukti_Dinas_'+r[2]+'_'+r[4]+'.xlsx'));
-  // DriveApp.getFileById(tmp.getId()).setTrashed(true);
-  // return {url:file.getDownloadUrl(), name:file.getName()};
+  const excelName = 'Bukti_Dinas_' + r[2] + '_' + r[4] + '.xlsx';
+  const file = outFolder.createFile(response.getBlob().setName(excelName));
 
-  // Buat file Excel di folder dokumentasi
-const excelName = 'Bukti_Dinas_' + r[2] + '_' + r[4] + '.xlsx';
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  DriveApp.getFileById(tmp.getId()).setTrashed(true);
 
-const file = outFolder.createFile(
-  response.getBlob().setName(excelName)
-);
-
-// PENTING: Berikan izin akses kepada FILE EXCEL hasil ekspor
-file.setSharing(
-  DriveApp.Access.ANYONE_WITH_LINK,
-  DriveApp.Permission.VIEW
-);
-
-Logger.log('Excel ID: ' + file.getId());
-Logger.log('Excel URL: ' + file.getUrl());
-Logger.log('Excel Access: ' + file.getSharingAccess());
-Logger.log('Excel Permission: ' + file.getSharingPermission());
-
-// Pastikan perubahan izin diterapkan
-DriveApp.getFileById(file.getId()).getSharingAccess();
-
-// Hapus spreadsheet sementara setelah file Excel berhasil dibuat
-DriveApp.getFileById(tmp.getId()).setTrashed(true);
-
-// Kembalikan URL file Excel
-return {
-  id: file.getId(),
-  url: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
-  name: file.getName()
-};
+  return {
+    id: file.getId(),
+    url: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+    name: file.getName()
+  };
 }
+
+function exportTripPdf(id) {
+  const exportData = createTripExportSpreadsheet_(id);
+  const tmp = exportData.spreadsheet;
+  const r = exportData.row;
+  const outFolder = exportData.folder;
+
+  // Ekspor hanya sheet "Bukti Perjalanan", bukan sheet ringkasan Data.
+  const detailSheet = tmp.getSheetByName('Bukti Perjalanan');
+  const pdfUrl = 'https://docs.google.com/spreadsheets/d/' + tmp.getId() +
+    '/export?format=pdf' +
+    '&gid=' + detailSheet.getSheetId() +
+    '&size=A4' +
+    '&portrait=false' +
+    '&fitw=true' +
+    '&scale=4' +
+    '&sheetnames=false' +
+    '&printtitle=false' +
+    '&pagenumbers=false' +
+    '&gridlines=false' +
+    '&fzr=false' +
+    '&top_margin=0.30' +
+    '&bottom_margin=0.30' +
+    '&left_margin=0.30' +
+    '&right_margin=0.30';
+
+  const response = UrlFetchApp.fetch(pdfUrl, {
+    headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+    muteHttpExceptions: true
+  });
+
+  if (response.getResponseCode() !== 200) {
+    DriveApp.getFileById(tmp.getId()).setTrashed(true);
+    throw new Error('Gagal membuat PDF: ' + response.getContentText());
+  }
+
+  const pdfName = 'Bukti_Dinas_' + r[2] + '_' + r[4] + '.pdf';
+  const file = outFolder.createFile(response.getBlob().setName(pdfName));
+
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  DriveApp.getFileById(tmp.getId()).setTrashed(true);
+
+  return {
+    id: file.getId(),
+    url: 'https://drive.google.com/uc?export=download&id=' + file.getId(),
+    name: file.getName()
+  };
+}
+
